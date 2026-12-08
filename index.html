@@ -137,7 +137,8 @@ function askName(switching){
     const v=normName($("nm").value);
     if(v.length<2){$("nmsg").textContent="Escribe al menos 2 letras.";return}
     const exists=rows.some(r=>r.name_key===v.toLowerCase());
-    if(exists&&warned!==v.toLowerCase()){warned=v.toLowerCase();$("nmsg").innerHTML=`Ya hay alguien jugando como <b>${esc(v)}</b>. Si eres tú, pulsa Continuar otra vez; si no, agrega tu apellido.`;return}
+    if(exists&&warned!==v.toLowerCase()){warned=v.toLowerCase();const today=rows.some(r=>r.date===TODAY&&r.name_key===v.toLowerCase());
+      $("nmsg").innerHTML=today?`<b>${esc(v)}</b> ya jugó hoy. Si eres tú, pulsa Continuar para ver tu resultado; si quieres jugar, usa otro nombre.`:`Ya hay alguien jugando como <b>${esc(v)}</b>. Si eres tú, pulsa Continuar otra vez; si no, agrega tu apellido.`;return}
     name=v;store.set(v,$("rem").checked);renderMain()};
 }
 
@@ -145,8 +146,7 @@ function renderMain(){
   if(!quiz){msg("La trivia de hoy todavía no está lista. Se publica cada mañana con el resumen de noticias.");return}
   if(!name){askName();return}
   const mine=rows.find(r=>r.date===TODAY&&r.name_key===name.toLowerCase());
-  if(mine){$("main").innerHTML=`<p style="margin:0 0 6px;font-weight:700;font-size:17px">Ya jugaste hoy: ${mine.score}/6</p>
-      <p class="muted" style="margin:0">Hay un intento por nombre al día. Vuelve mañana por 6 preguntas nuevas. Si otra persona quiere jugar en este dispositivo, toca «No soy yo».</p>`+whoLine();bindWho();return}
+  if(mine){showDone(mine);return}
   $("main").innerHTML=(`<p style="margin:0 0 6px;font-weight:700;font-size:17px">¿Listo, ${esc(name.split(" ")[0])}?</p>
       <p class="muted" style="margin:0 0 14px">Una pregunta de cada tema, 4 opciones. Cuenta el tiempo para desempatar.</p>
       <button class="btn" id="go">Empezar</button>`)+whoLine();
@@ -178,16 +178,25 @@ async function finish(){
   let out=null,err="";
   try{out=await api("rpc/submit_play",{p_date:TODAY,p_name:name,p_answers:picks,p_secs:Math.round(tot*10)/10})}catch(e){err=e.message||"error"}
   busy=false;playing=false;
-  const sc=out?out.score:res.reduce((a,b)=>a+b,0),r=out?out.results:res;
+  renderResult(out?out.score:res.reduce((a,b)=>a+b,0),out?out.results:res,tot,err,false);
+  await loadRows();
+}
+
+function renderResult(sc,r,t,err,again){
+  r=Array.isArray(r)?r:[];
   $("main").innerHTML=`<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
-    <div><div class="muted" style="font-size:13px">Tu resultado</div><div class="score">${sc}/${quiz.questions.length}</div><div class="muted" style="font-size:13px">en ${secs(tot)}</div></div>
+    <div><div class="muted" style="font-size:13px">${again?"Ya jugaste hoy":"Tu resultado"}</div><div class="score">${sc}/${quiz.questions.length}</div><div class="muted" style="font-size:13px">en ${secs(t)}</div></div>
     <div><div class="dots">${quiz.questions.map((q,i)=>`<span style="background:${r[i]?"var(--ok)":"var(--bad)"}"><svg viewBox="0 0 24 24" width="16" height="16">${(CATS[q.cat]||CATS.cultura).svg}</svg></span>`).join("")}</div>
     <div class="muted" style="font-size:13px;margin-top:6px" id="pos"></div></div></div>
     ${err?`<p style="color:var(--bad);font-size:14px">${/ya jugó hoy/.test(err)?"No se guardó: ese nombre ya jugó hoy.":"No se pudo guardar tu resultado ("+esc(err)+"). Revisa tu conexión y recarga la página."}</p>`:""}
     <div style="margin-top:14px"><b style="font-size:13px">Ya jugaron hoy</b><div class="done" id="donelist"></div></div>
-    <p class="muted" style="font-size:13px;margin:14px 0 0">Vuelve mañana por 6 preguntas nuevas.</p>${whoLine()}`;
+    <p class="muted" style="font-size:13px;margin:14px 0 0">${again?"Hay un intento por nombre al día. ":""}Vuelve mañana por 6 preguntas nuevas.${again?" Si otra persona quiere jugar en este dispositivo, toca «No soy yo».":""}</p>${whoLine()}`;
   bindWho();
-  await loadRows();
+  renderRank();
+}
+async function showDone(mine){
+  let r=[];try{const q=await api(`plays?select=results&date=eq.${TODAY}&name_key=eq.${encodeURIComponent(mine.name_key)}&order=created_at.asc&limit=1`);r=q&&q[0]?q[0].results:[]}catch(e){}
+  renderResult(mine.score,r,mine.secs,"",true);
 }
 
 // Ranking
