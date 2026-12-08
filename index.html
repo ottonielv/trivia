@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trivia del día</title>
+<meta name="description" content="6 preguntas al día: historia, deportes, ciencia, arte, geografía y cultura pop.">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--acc:#00293d;--ok:#16a34a;--bad:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+header{background:var(--acc);color:#fff;border-radius:14px;padding:20px 22px}
+header .d{font-size:13px;opacity:.85}
+header h1{margin:4px 0 2px;font-size:26px}
+header p{margin:0;opacity:.9;font-size:14px}
+.themes{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:999px;padding:4px 10px 4px 4px;font-size:12px}
+.ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none}
+.ic svg{width:18px;height:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:14px}
+.muted{color:var(--muted)}
+.btn{appearance:none;border:0;background:var(--acc);color:#fff;font:600 15px system-ui,sans-serif;padding:11px 18px;border-radius:10px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.qhead{display:flex;align-items:center;gap:10px}
+.qhead .ic{width:36px;height:36px;border-radius:10px}
+.qhead .ic svg{width:22px;height:22px}
+.prog{margin-left:auto;font-size:13px;color:var(--muted)}
+.bar{height:6px;background:var(--line);border-radius:6px;margin:12px 0 14px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.q{font-size:19px;font-weight:700;line-height:1.35;margin:0 0 14px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:11px 14px;font:15px system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--acc)}
+.opt:disabled{cursor:default}
+.opt.ok{border-color:var(--ok);background:#ecfdf3}
+.opt.bad{border-color:var(--bad);background:#fef2f2}
+.fb{margin-top:12px;font-weight:600;min-height:22px}
+.score{font-size:40px;font-weight:800;line-height:1}
+.dots{display:flex;gap:6px;margin-top:10px}
+.dots span{width:28px;height:28px;border-radius:8px;display:grid;place-items:center}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:13px system-ui,sans-serif;cursor:pointer;color:var(--ink)}
+.tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.me td{background:#f0f7fb;font-weight:600}
+.done{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.done span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
+.win{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+input.txt{flex:1;min-width:180px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:15px system-ui,sans-serif}
+.link{background:none;border:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:13px system-ui,sans-serif;padding:0}
+.who{font-size:13px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="d" id="hdate"></div>
+    <h1>Trivia del día</h1>
+    <p>6 preguntas · un tema cada una · gana quien suma más en la semana y en el mes</p>
+    <div class="themes" id="themes"></div>
+  </header>
+  <div class="card" id="main"><span class="muted">Cargando…</span></div>
+  <div class="card" id="rank" hidden>
+    <div class="tabs" id="tabs"></div>
+    <div id="rankbody"></div>
+    <p class="note">Solo cuenta el primer intento de cada nombre por día. Empates: gana quien respondió en menos tiempo. La semana va de lunes a domingo.</p>
+  </div>
+</div>
+<script>
+const API="https://foecbdpnhciakexkdbvh.supabase.co/rest/v1/",KEY="sb_publishable_bcUP-f5YAL1ovBZaTujrDA_oHqVNOx2";
+const TZ="America/Guatemala";
+const S='fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
+const CATS={
+  historia:{name:"Historia",color:"#8b5e34",svg:`<path ${S} d="M6 3h12M6 21h12"/><path ${S} d="M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/><path fill="#fff" d="M9.5 19h5l-2.5-3z"/>`},
+  deportes:{name:"Deportes",color:"#16a34a",svg:`<circle ${S} cx="12" cy="12" r="9"/><path ${S} d="M12 7.5l3.8 2.8-1.5 4.4H9.7l-1.5-4.4z"/><path ${S} d="M12 3v4.5M20.6 9.6l-4.8.7M17.6 19.2l-3.3-4.5M6.4 19.2l3.3-4.5M3.4 9.6l4.8.7"/>`},
+  ciencia:{name:"Ciencia",color:"#2563eb",svg:`<circle fill="#fff" cx="12" cy="12" r="1.7"/><ellipse ${S} cx="12" cy="12" rx="9.5" ry="3.8"/><ellipse ${S} cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)"/><ellipse ${S} cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(-60 12 12)"/>`},
+  arte:{name:"Arte",color:"#db2777",svg:`<path ${S} d="M12 3a9 9 0 1 0 0 18c1.3 0 1.9-.9 1.9-1.8 0-1.1-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle fill="#fff" cx="7.5" cy="11" r="1.3"/><circle fill="#fff" cx="10" cy="7" r="1.3"/><circle fill="#fff" cx="15" cy="7" r="1.3"/>`},
+  geografia:{name:"Geografía",color:"#0d9488",svg:`<circle ${S} cx="12" cy="12" r="9"/><path ${S} d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z"/><circle fill="#fff" cx="12" cy="12" r="1"/>`},
+  cultura:{name:"Cultura pop",color:"#7c3aed",svg:`<path ${S} d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6L3.4 9.5l6-.8z"/>`}
+};
+const ORDER=["historia","deportes","ciencia","arte","geografia","cultura"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const icon=k=>{const c=CATS[k]||CATS.cultura;return `<span class="ic" style="background:${c.color}"><svg viewBox="0 0 24 24">${c.svg}</svg></span>`};
+const dkey=d=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+const TODAY=dkey(new Date());
+const parse=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(Date.UTC(y,m-1,d))};
+const fmt=dt=>dt.toISOString().slice(0,10);
+const weekStart=k=>{const d=parse(k);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return fmt(d)};
+const addDays=(k,n)=>{const d=parse(k);d.setUTCDate(d.getUTCDate()+n);return fmt(d)};
+const MES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const DIA=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const longDate=k=>{const d=parse(k);const s=DIA[d.getUTCDay()]+" "+d.getUTCDate()+" de "+MES[d.getUTCMonth()]+" de "+d.getUTCFullYear();return s[0].toUpperCase()+s.slice(1)};
+const weekLabel=ws=>{const a=parse(ws),b=parse(addDays(ws,6));return a.getUTCMonth()===b.getUTCMonth()?`${a.getUTCDate()}–${b.getUTCDate()} ${MES[b.getUTCMonth()]}`:`${a.getUTCDate()} ${MES[a.getUTCMonth()]} – ${b.getUTCDate()} ${MES[b.getUTCMonth()]}`};
+const secs=t=>{t=Math.round(+t||0);return t>=60?Math.floor(t/60)+" min "+(t%60)+" s":t+" s"};
+const normName=s=>String(s||"").replace(/\s+/g," ").trim().slice(0,30);
+
+async function api(path,body){
+  const opt={headers:{apikey:KEY,Authorization:"Bearer "+KEY}};
+  if(body!==undefined){opt.method="POST";opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body)}
+  const r=await fetch(API+path,opt);const t=await r.text();
+  if(!r.ok){let m=t;try{m=JSON.parse(t).message||t}catch(e){}throw new Error(m)}
+  return t?JSON.parse(t):null;
+}
+const store={get(){try{return localStorage.getItem("trivia_name")||""}catch(e){return ""}},set(v){try{localStorage.setItem("trivia_name",v)}catch(e){}}};
+
+$("hdate").textContent=longDate(TODAY);
+$("themes").innerHTML=ORDER.map(k=>`<span class="chip">${icon(k)}${esc(CATS[k].name)}</span>`).join("");
+
+let quiz=null,rows=[],name=store.get(),qi=0,t0=0,tot=0,picks=[],res=[],busy=false,tab="hoy",playing=false;
+
+function msg(t){$("main").innerHTML=`<span class="muted">${esc(t)}</span>`}
+function whoLine(){return name?`<div class="who">Juegas como <b>${esc(name)}</b> · <button class="link" id="chg">No soy yo</button></div>`:""}
+function bindWho(){const b=$("chg");if(b)b.onclick=()=>{name="";store.set("");askName()}}
+
+function askName(){
+  playing=false;
+  $("main").innerHTML=`<p style="margin:0 0 6px;font-weight:700;font-size:17px">¿Cómo te llamas?</p>
+    <p class="muted" style="margin:0 0 12px">Tu nombre aparece en el ranking. Usa siempre el mismo para que se sumen tus puntos.</p>
+    <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap"><input class="txt" id="nm" maxlength="30" autocomplete="name" placeholder="Nombre y apellido">
+    <button class="btn" id="nb">Continuar</button></form><div class="fb" id="nmsg" style="font-weight:400;font-size:14px"></div>`;
+  $("nm").focus();let warned="";
+  $("nf").onsubmit=ev=>{ev.preventDefault();
+    const v=normName($("nm").value);
+    if(v.length<2){$("nmsg").textContent="Escribe al menos 2 letras.";return}
+    const exists=rows.some(r=>r.name_key===v.toLowerCase());
+    if(exists&&warned!==v.toLowerCase()){warned=v.toLowerCase();$("nmsg").innerHTML=`Ya hay alguien jugando como <b>${esc(v)}</b>. Si eres tú, pulsa Continuar otra vez; si no, agrega tu apellido.`;return}
+    name=v;store.set(v);renderMain()};
+}
+
+function renderMain(){
+  if(!quiz){msg("La trivia de hoy todavía no está lista. Se publica cada mañana con el resumen de noticias.");return}
+  if(!name){askName();return}
+  const mine=rows.find(r=>r.date===TODAY&&r.name_key===name.toLowerCase());
+  $("main").innerHTML=(mine?`<p style="margin:0 0 6px;font-weight:700;font-size:17px">Ya jugaste hoy: ${mine.score}/6</p>
+      <p class="muted" style="margin:0 0 14px">Puedes volver a jugar por diversión, pero en el ranking solo cuenta tu primer intento.</p>
+      <button class="btn" id="go">Jugar otra vez</button>`
+    :`<p style="margin:0 0 6px;font-weight:700;font-size:17px">¿Listo, ${esc(name.split(" ")[0])}?</p>
+      <p class="muted" style="margin:0 0 14px">Una pregunta de cada tema, 4 opciones. Cuenta el tiempo para desempatar.</p>
+      <button class="btn" id="go">Empezar</button>`)+whoLine();
+  $("go").onclick=()=>{qi=0;tot=0;picks=[];res=[];playing=true;showQ()};bindWho();
+}
+function showQ(){
+  const q=quiz.questions[qi];const c=CATS[q.cat]||CATS.cultura;
+  $("main").innerHTML=`<div class="qhead">${icon(q.cat)}<b>${esc(c.name)}</b><span class="prog">Pregunta ${qi+1} de ${quiz.questions.length}</span></div>
+    <div class="bar"><i style="width:${qi/quiz.questions.length*100}%"></i></div>
+    <p class="q">${esc(q.q)}</p><div class="opts" id="opts"></div><div class="fb" id="fb"></div>`;
+  q.opts.forEach((o,i)=>{const b=document.createElement("button");b.className="opt";b.textContent=String.fromCharCode(65+i)+". "+o;b.onclick=()=>answer(i);$("opts").appendChild(b)});
+  t0=performance.now();
+}
+async function answer(i){
+  if(busy)return;busy=true;
+  tot+=(performance.now()-t0)/1000;
+  const q=quiz.questions[qi],btns=[...document.querySelectorAll(".opt")];btns.forEach(b=>b.disabled=true);
+  let right=-1;try{right=await api("rpc/check_answer",{p_date:TODAY,p_i:qi})}catch(e){}
+  const ok=i===right;picks.push(i);res.push(ok?1:0);
+  btns[i].classList.add(ok?"ok":"bad");if(!ok&&right>=0&&btns[right])btns[right].classList.add("ok");
+  $("fb").innerHTML=(ok?`<span style="color:var(--ok)">¡Correcto!</span>`:`<span style="color:var(--bad)">No era esa.</span>`)+(q.fact?` <span class="muted" style="font-weight:400">${esc(q.fact)}</span>`:"");
+  busy=false;
+  const last=qi>=quiz.questions.length-1,nx=document.createElement("button");
+  nx.className="btn";nx.style.marginTop="14px";nx.textContent=last?"Ver resultado":"Siguiente";
+  nx.onclick=()=>{if(last)finish();else{qi++;showQ()}};$("main").appendChild(nx);
+}
+async function finish(){
+  if(busy)return;busy=true;msg("Guardando tu resultado…");
+  let out=null,err="";
+  try{out=await api("rpc/submit_play",{p_date:TODAY,p_name:name,p_answers:picks,p_secs:Math.round(tot*10)/10})}catch(e){err=e.message||"error"}
+  busy=false;playing=false;
+  const sc=out?out.score:res.reduce((a,b)=>a+b,0),r=out?out.results:res;
+  $("main").innerHTML=`<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+    <div><div class="muted" style="font-size:13px">Tu resultado</div><div class="score">${sc}/${quiz.questions.length}</div><div class="muted" style="font-size:13px">en ${secs(tot)}</div></div>
+    <div><div class="dots">${quiz.questions.map((q,i)=>`<span style="background:${r[i]?"var(--ok)":"var(--bad)"}"><svg viewBox="0 0 24 24" width="16" height="16">${(CATS[q.cat]||CATS.cultura).svg}</svg></span>`).join("")}</div>
+    <div class="muted" style="font-size:13px;margin-top:6px" id="pos"></div></div></div>
+    ${err?`<p style="color:var(--bad);font-size:14px">No se pudo guardar tu resultado (${esc(err)}). Revisa tu conexión y vuelve a jugar.</p>`:out&&!out.counts?`<p class="muted" style="font-size:13px">Este intento no cuenta para el ranking: ya habías jugado hoy.</p>`:""}
+    <div style="margin-top:14px"><b style="font-size:13px">Ya jugaron hoy</b><div class="done" id="donelist"></div></div>
+    <div style="margin-top:14px"><button class="btn" id="again">Jugar otra vez</button></div>${whoLine()}`;
+  $("again").onclick=()=>{qi=0;tot=0;picks=[];res=[];playing=true;showQ()};bindWho();
+  await loadRows();
+}
+
+// Ranking
+function todayRows(){return rows.filter(r=>r.date===TODAY).map(r=>({k:r.name_key,n:r.name,s:r.score,t:+r.secs})).sort((a,b)=>b.s-a.s||a.t-b.t)}
+function rangeRows(from,to){const m={};for(const r of rows){if(r.date<from||r.date>to)continue;const x=m[r.name_key]||(m[r.name_key]={k:r.name_key,n:r.name,s:0,t:0,d:0});x.s+=r.score;x.t+=+r.secs;x.d++}return Object.values(m).sort((a,b)=>b.s-a.s||a.t-b.t)}
+const me=k=>name&&k===name.toLowerCase();
+function table(list,cols){
+  if(!list.length)return `<p class="muted" style="margin:6px 0">Todavía nadie ha jugado en este periodo.</p>`;
+  return `<table><tr><th>#</th><th>Jugador</th>${cols.map(c=>`<th class="n">${c[0]}</th>`).join("")}</tr>`+list.map((r,i)=>`<tr class="${me(r.k)?"me":""}"><td>${i===0?"🏆":i+1}</td><td>${esc(r.n)}${me(r.k)?" (tú)":""}</td>${cols.map(c=>`<td class="n">${esc(c[1](r))}</td>`).join("")}</tr>`).join("")+"</table>";
+}
+function renderRank(){
+  $("rank").hidden=false;
+  const ws=weekStart(TODAY),mon=TODAY.slice(0,7);
+  const T=[["hoy","Hoy"],["semana","Esta semana"],["mes","Este mes"],["ganadores","Ganadores semanales"]];
+  $("tabs").innerHTML=T.map(([k,l])=>`<button class="tab${tab===k?" on":""}" data-k="${k}">${l}</button>`).join("");
+  $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.k;renderRank()});
+  let h="";
+  if(tab==="hoy")h=table(todayRows(),[["Puntos",r=>r.s+"/6"],["Tiempo",r=>secs(r.t)]]);
+  else if(tab==="semana")h=`<p class="muted" style="margin:0 0 6px;font-size:13px">Semana del ${weekLabel(ws)}</p>`+table(rangeRows(ws,addDays(ws,6)),[["Puntos",r=>r.s],["Días",r=>r.d],["Tiempo",r=>secs(r.t)]]);
+  else if(tab==="mes"){const m=MES[+mon.slice(5)-1];h=`<p class="muted" style="margin:0 0 6px;font-size:13px">${m[0].toUpperCase()+m.slice(1)} ${mon.slice(0,4)}</p>`+table(rangeRows(mon+"-01",mon+"-31"),[["Puntos",r=>r.s],["Días",r=>r.d],["Tiempo",r=>secs(r.t)]])}
+  else{let w=ws;const out=[];for(let i=0;i<6;i++){const r=rangeRows(w,addDays(w,6));out.push(`<div class="win"><span>${esc(weekLabel(w))}${i===0?" <span class='muted'>(en curso)</span>":""}</span><b>${r.length?"🏆 "+esc(r[0].n)+" · "+r[0].s+" pts":"<span class='muted'>—</span>"}</b></div>`);w=addDays(w,-7)}h=out.join("")}
+  $("rankbody").innerHTML=h;
+  const box=$("donelist");
+  if(box){box.innerHTML="";todayRows().forEach(r=>{const s=document.createElement("span");s.textContent=r.n+" · "+r.s+"/6";box.appendChild(s)});
+    const p=todayRows().findIndex(r=>me(r.k));if($("pos")&&p>=0)$("pos").textContent=`Vas en el puesto ${p+1} de ${todayRows().length} hoy.`}
+}
+async function loadRows(){
+  const from=[TODAY.slice(0,7)+"-01",addDays(weekStart(TODAY),-35)].sort()[0];
+  try{rows=await api(`ranked_plays?select=date,name,name_key,score,secs&date=gte.${from}&order=date.asc`)||[];renderRank()}catch(e){}
+}
+(async()=>{
+  try{const q=await api(`quiz?select=date,questions&date=eq.${TODAY}`);quiz=q&&q[0]&&Array.isArray(q[0].questions)?q[0]:null}
+  catch(e){msg("No se pudo conectar. Revisa tu conexión y recarga la página.");return}
+  await loadRows();renderMain();
+  setInterval(()=>{if(!document.hidden)loadRows()},20000);
+})();
+</script>
+</body>
+</html>
