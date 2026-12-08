@@ -107,7 +107,13 @@ async function api(path,body){
   if(!r.ok){let m=t;try{m=JSON.parse(t).message||t}catch(e){}throw new Error(m)}
   return t?JSON.parse(t):null;
 }
-const store={get(){try{return localStorage.getItem("trivia_name")||""}catch(e){return ""}},set(v){try{localStorage.setItem("trivia_name",v)}catch(e){}}};
+// "Recordarme": guarda el nombre en este dispositivo (localStorage); sin marcar, solo dura mientras la pestaña esté abierta.
+const store={
+  get(){try{return localStorage.getItem("trivia_name")||sessionStorage.getItem("trivia_name")||""}catch(e){return ""}},
+  last(){try{return localStorage.getItem("trivia_last")||""}catch(e){return ""}},
+  set(v,remember){try{localStorage.removeItem("trivia_name");sessionStorage.removeItem("trivia_name");
+    if(v){(remember?localStorage:sessionStorage).setItem("trivia_name",v);localStorage.setItem("trivia_last",v)}}catch(e){}},
+  clear(){try{localStorage.removeItem("trivia_name");sessionStorage.removeItem("trivia_name")}catch(e){}}};
 
 $("hdate").textContent=longDate(TODAY);
 $("themes").innerHTML=ORDER.map(k=>`<span class="chip">${icon(k)}${esc(CATS[k].name)}</span>`).join("");
@@ -116,21 +122,23 @@ let quiz=null,rows=[],name=store.get(),qi=0,t0=0,tot=0,picks=[],res=[],busy=fals
 
 function msg(t){$("main").innerHTML=`<span class="muted">${esc(t)}</span>`}
 function whoLine(){return name?`<div class="who">Juegas como <b>${esc(name)}</b> · <button class="link" id="chg">No soy yo</button></div>`:""}
-function bindWho(){const b=$("chg");if(b)b.onclick=()=>{name="";store.set("");askName()}}
+function bindWho(){const b=$("chg");if(b)b.onclick=()=>{name="";store.clear();askName(true)}}
 
-function askName(){
+function askName(switching){
   playing=false;
   $("main").innerHTML=`<p style="margin:0 0 6px;font-weight:700;font-size:17px">¿Cómo te llamas?</p>
     <p class="muted" style="margin:0 0 12px">Tu nombre aparece en el ranking. Usa siempre el mismo para que se sumen tus puntos.</p>
     <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap"><input class="txt" id="nm" maxlength="30" autocomplete="name" placeholder="Nombre y apellido">
-    <button class="btn" id="nb">Continuar</button></form><div class="fb" id="nmsg" style="font-weight:400;font-size:14px"></div>`;
+    <button class="btn" id="nb">Continuar</button>
+    <label style="flex-basis:100%;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-top:2px"><input type="checkbox" id="rem" checked> Recordarme en este dispositivo</label></form><div class="fb" id="nmsg" style="font-weight:400;font-size:14px"></div>`;
+  if(!switching&&store.last())$("nm").value=store.last();
   $("nm").focus();let warned="";
   $("nf").onsubmit=ev=>{ev.preventDefault();
     const v=normName($("nm").value);
     if(v.length<2){$("nmsg").textContent="Escribe al menos 2 letras.";return}
     const exists=rows.some(r=>r.name_key===v.toLowerCase());
     if(exists&&warned!==v.toLowerCase()){warned=v.toLowerCase();$("nmsg").innerHTML=`Ya hay alguien jugando como <b>${esc(v)}</b>. Si eres tú, pulsa Continuar otra vez; si no, agrega tu apellido.`;return}
-    name=v;store.set(v);renderMain()};
+    name=v;store.set(v,$("rem").checked);renderMain()};
 }
 
 function renderMain(){
