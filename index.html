@@ -68,7 +68,7 @@ input.txt{flex:1;min-width:180px;padding:10px 12px;border:1.5px solid var(--line
   <div class="card" id="rank" hidden>
     <div class="tabs" id="tabs"></div>
     <div id="rankbody"></div>
-    <p class="note">Solo cuenta el primer intento de cada nombre por día. Empates: gana quien respondió en menos tiempo. La semana va de lunes a domingo.</p>
+    <p class="note">Un intento por nombre al día. Empates: gana quien respondió en menos tiempo. La semana va de lunes a domingo.</p>
   </div>
 </div>
 <script>
@@ -145,10 +145,9 @@ function renderMain(){
   if(!quiz){msg("La trivia de hoy todavía no está lista. Se publica cada mañana con el resumen de noticias.");return}
   if(!name){askName();return}
   const mine=rows.find(r=>r.date===TODAY&&r.name_key===name.toLowerCase());
-  $("main").innerHTML=(mine?`<p style="margin:0 0 6px;font-weight:700;font-size:17px">Ya jugaste hoy: ${mine.score}/6</p>
-      <p class="muted" style="margin:0 0 14px">Puedes volver a jugar por diversión, pero en el ranking solo cuenta tu primer intento.</p>
-      <button class="btn" id="go">Jugar otra vez</button>`
-    :`<p style="margin:0 0 6px;font-weight:700;font-size:17px">¿Listo, ${esc(name.split(" ")[0])}?</p>
+  if(mine){$("main").innerHTML=`<p style="margin:0 0 6px;font-weight:700;font-size:17px">Ya jugaste hoy: ${mine.score}/6</p>
+      <p class="muted" style="margin:0">Hay un intento por nombre al día. Vuelve mañana por 6 preguntas nuevas. Si otra persona quiere jugar en este dispositivo, toca «No soy yo».</p>`+whoLine();bindWho();return}
+  $("main").innerHTML=(`<p style="margin:0 0 6px;font-weight:700;font-size:17px">¿Listo, ${esc(name.split(" ")[0])}?</p>
       <p class="muted" style="margin:0 0 14px">Una pregunta de cada tema, 4 opciones. Cuenta el tiempo para desempatar.</p>
       <button class="btn" id="go">Empezar</button>`)+whoLine();
   $("go").onclick=()=>{qi=0;tot=0;picks=[];res=[];playing=true;showQ()};bindWho();
@@ -184,10 +183,10 @@ async function finish(){
     <div><div class="muted" style="font-size:13px">Tu resultado</div><div class="score">${sc}/${quiz.questions.length}</div><div class="muted" style="font-size:13px">en ${secs(tot)}</div></div>
     <div><div class="dots">${quiz.questions.map((q,i)=>`<span style="background:${r[i]?"var(--ok)":"var(--bad)"}"><svg viewBox="0 0 24 24" width="16" height="16">${(CATS[q.cat]||CATS.cultura).svg}</svg></span>`).join("")}</div>
     <div class="muted" style="font-size:13px;margin-top:6px" id="pos"></div></div></div>
-    ${err?`<p style="color:var(--bad);font-size:14px">No se pudo guardar tu resultado (${esc(err)}). Revisa tu conexión y vuelve a jugar.</p>`:out&&!out.counts?`<p class="muted" style="font-size:13px">Este intento no cuenta para el ranking: ya habías jugado hoy.</p>`:""}
+    ${err?`<p style="color:var(--bad);font-size:14px">${/ya jugó hoy/.test(err)?"No se guardó: ese nombre ya jugó hoy.":"No se pudo guardar tu resultado ("+esc(err)+"). Revisa tu conexión y recarga la página."}</p>`:""}
     <div style="margin-top:14px"><b style="font-size:13px">Ya jugaron hoy</b><div class="done" id="donelist"></div></div>
-    <div style="margin-top:14px"><button class="btn" id="again">Jugar otra vez</button></div>${whoLine()}`;
-  $("again").onclick=()=>{qi=0;tot=0;picks=[];res=[];playing=true;showQ()};bindWho();
+    <p class="muted" style="font-size:13px;margin:14px 0 0">Vuelve mañana por 6 preguntas nuevas.</p>${whoLine()}`;
+  bindWho();
   await loadRows();
 }
 
